@@ -1,3 +1,4 @@
+import time
 import json
 from typing import Any
 import httpx
@@ -201,15 +202,16 @@ def _call_groq(messages: list[dict[str, Any]]) -> dict[str, Any]:
         "messages": messages,
         "tools": tools,
         "tool_choice": "auto",
-        "temperature": 0.2,
     }
     resp = httpx.post(url, headers=headers, json=payload, timeout=30.0)
+    if resp.status_code >= 400:
+        print('GEMINI ERROR:', resp.status_code, resp.text)
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]
 
 
 def _call_gemini(messages: list[dict[str, Any]]) -> dict[str, Any]:
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={settings.GEMINI_API_KEY}"
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
     contents = []
     for m in messages:
         role = m["role"]
@@ -225,7 +227,10 @@ def _call_gemini(messages: list[dict[str, Any]]) -> dict[str, Any]:
             parts = []
             for tc in m["tool_calls"]:
                 fn = tc["function"]
-                parts.append({"functionCall": {"name": fn["name"], "args": json.loads(fn["arguments"])}})
+                part = {"functionCall": {"name": fn["name"], "args": json.loads(fn["arguments"])}}
+                if tc.get("thought_signature"):
+                    part["thoughtSignature"] = tc["thought_signature"]
+                parts.append(part)
             contents.append({"role": "model", "parts": parts})
         else:
             contents.append({"role": gem_role, "parts": [{"text": m.get("content") or ""}]})
@@ -235,7 +240,13 @@ def _call_gemini(messages: list[dict[str, Any]]) -> dict[str, Any]:
         "contents": contents,
         "tools": [{"function_declarations": TOOL_DECLARATIONS}],
     }
-    resp = httpx.post(url, json=payload, timeout=30.0)
+    for attempt in range(4):
+        resp = httpx.post(url, headers={"x-goog-api-key": settings.GEMINI_API_KEY}, json=payload, timeout=30.0)
+        if resp.status_code not in (429, 503) or attempt == 3:
+            break
+        time.sleep(2 ** attempt)
+    if resp.status_code >= 400:
+        print('GEMINI ERROR:', resp.status_code, resp.text)
     resp.raise_for_status()
     parts = resp.json()["candidates"][0]["content"].get("parts", [])
     text_parts = [p["text"] for p in parts if "text" in p]
@@ -243,11 +254,14 @@ def _call_gemini(messages: list[dict[str, Any]]) -> dict[str, Any]:
     for idx, p in enumerate(parts):
         if "functionCall" in p:
             fc = p["functionCall"]
-            tool_calls.append({
+            tc = {
                 "id": f"call_{idx}_{fc['name']}",
                 "type": "function",
                 "function": {"name": fc["name"], "arguments": json.dumps(fc.get("args", {}))},
-            })
+            }
+            if "thoughtSignature" in p:
+                tc["thought_signature"] = p["thoughtSignature"]
+            tool_calls.append(tc)
     return {"role": "assistant", "content": "\n".join(text_parts), "tool_calls": tool_calls or None}
 
 
@@ -273,7 +287,7 @@ def run_agent_turn(db: Session, user_id: int, user_message: str) -> dict[str, An
         f"{SYSTEM_PROMPT}\n\n"
         f"User profile: diet={profile.diet if profile else 'veg'}, "
         f"allergens={profile.allergens if profile else []}, "
-        f"budget=₹{profile.budget if profile else 500}, "
+        f"budget=ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¹{profile.budget if profile else 500}, "
         f"city={profile.city if profile else 'Bengaluru'}.\n"
         f"Current cart snapshot: {json.dumps(cart_snapshot, default=str)}"
     )
