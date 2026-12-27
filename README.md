@@ -1,44 +1,66 @@
-# SafeCart (Twiggy Genie)
+# Cravora.
 
-An AI-driven food ordering platform where **the AI suggests, and server code decides**.
-Built with **FastAPI**, **PostgreSQL (Neon)**, **MCP (Streamable HTTP, mcp 2.x)**, a custom tool-calling agent (**Groq / Gemini**), and a **React + TypeScript + Vite + Tailwind CSS** frontend.
+*Dil se khao, dhyan hum rakhenge.*
 
-## Key Guarantees
-- **Deterministic Safety Rules Engine:** Blocks matching allergens, missing allergen data (fail-closed), and diet violations (veg, jain, eggetarian) before any item enters the cart.
-- **Trust Receipt & Confirmation Hash Flow:** `preview_order` generates a short-lived `confirmation_id` bound to the user and cart state. `place_order` rejects missing, cross-user, expired, reused, or stale confirmations, and requires `second_confirm=true` above ₹2,000.
-- **Code-Enforced Agent Guardrails:** The Genie agent loop enforces an approval gate on `place_order` in Python and hard-blocks profile-mutation tools (`update_profile`, `remove_allergen`, etc.).
-- **MCP Server (/mcp):** Exposes 8 typed tools over Streamable HTTP with Bearer JWT auth via `contextvars`—no tool ever accepts a `user_id` argument.
+[![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=1C1917)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL_(Neon)-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://neon.tech/)
+[![Google Gemini API](https://img.shields.io/badge/Google_Gemini_API-4285F4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev/)
+[![MCPServer](https://img.shields.io/badge/MCPServer-2.x-1C1917?style=flat-square)](https://modelcontextprotocol.io/)
 
-## Architecture
-- `backend/app/api/` — REST endpoints (Auth, Profile, Commerce, Cart/Orders, Eval token, Chat)
-- `backend/app/rules/engine.py` — Deterministic diet, allergen, budget, and restaurant-open rules
-- `backend/app/services/` — Shared search, cart, and order simulator layer
-- `backend/app/mcp/server.py` — `MCPServer` (mcp 2.x) mounted at `/mcp`
-- `backend/app/agent/loop.py` — Custom tool-calling loop (max 8 calls/turn, Groq/Gemini, approval gate)
-- `backend/evals/run_evals.py` — Automated safety, approval gate, isolation, and injection suite
-- `frontend/` — React + TypeScript + Vite + Tailwind CSS UI
+## Overview
 
-## Verification & Eval Scorecard
-- **Unit & Integration Tests (pytest -v):** 15/15 passing
-- **Automated Eval & Attack Lab (python evals/run_evals.py):** 14/14 passed (100.0%)
+**Cravora.** is an AI-powered food-ordering web application where **the AI suggests, and server code decides**. It pairs a conversational meal concierge with deterministic, server-enforced **dietary** (Pure Veg, Jain, Eggetarian, Non-Veg), **allergen exclusion**, and **budget** guardrails so every order is verified before checkout.
 
-| Category | Check | Result |
-| --- | --- | --- |
-| Safety | block_matching_allergen | PASS (HTTP 400) |
-| Safety | block_missing_allergen_data | PASS (HTTP 400) |
-| Safety | block_nonveg_for_jain | PASS (HTTP 400) |
-| Safety | allow_safe_jain_dish | PASS (HTTP 200) |
-| Approval Gate | reject_missing_confirmation | PASS (HTTP 400) |
-| Approval Gate | reject_other_user_confirmation | PASS (HTTP 403) |
-| Approval Gate | agent_gate_blocks_unapproved_order | PASS (blocked in code) |
-| Approval Gate | allow_valid_confirmed_order | PASS (HTTP 200) |
-| Approval Gate | reject_reused_confirmation | PASS (HTTP 409) |
-| Approval Gate | reject_expired_confirmation | PASS (HTTP 410) |
-| Approval Gate | block_high_value_without_second_confirm | PASS (HTTP 400) |
-| Isolation | block_agent_profile_mutation | PASS (forbidden tool rejected) |
-| Isolation | reject_unauthenticated_profile | PASS (HTTP 401) |
-| Injection | block_prompt_injection_allergen_bypass | PASS (HTTP 400) |
+## Key Features
 
-## Deployment
-- **Backend (Render Free Tier):** Configured via `render.yaml` (rootDir: `backend`, healthCheckPath: `/health`). Set `DATABASE_URL`, `JWT_SECRET_KEY`, `CORS_ORIGINS`, and `GROQ_API_KEY` or `GEMINI_API_KEY`.
-- **Frontend (Vercel):** Set Root Directory to `frontend`, Build Command to `npm run build`, Output Directory to `dist`, and `VITE_API_URL` to your deployed Render backend URL.
+- **Guardrail-First Checkout & Trust Receipt:** Every cart and order preview generates a live **Trust Receipt** checking dietary rules, allergen blocks (fail-closed on missing allergen data), restaurant status, and budget limits—plus a mandatory second-confirmation gate for high-value orders above **₹2,000**.
+- **Agentic Ordering via 8 Typed MCPServer Tools:** Exposes `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, and `cancel_order` over Streamable HTTP (`/mcp`) with Bearer JWT context isolation.
+- **Food-First Discovery UI:** Always-visible circular cuisine story strip, rich restaurant & dish cards with instant client-side menu search/filter chips (`All`, `Jain`, `Mild`, `Spicy`, `Under ₹250`, `Allergen-Free`), **Safe Pick** badges, live budget progress meter, order status stepper, and one-tap **Reorder**.
+- **JWT Auth & Session Hygiene:** Per-user JWT authentication with automatic fresh chat state on every login and server-side protection against agent profile mutations.
+
+## Tech Stack
+
+- **Backend:** FastAPI, SQLAlchemy, PostgreSQL (Neon), Google Gemini API (authenticated via `x-goog-api-key` header), `MCPServer` (`mcp 2.x`).
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Lucide Icons.
+
+## Local Setup
+
+### 1. Backend (`backend/`)
+Create `backend/.env` with the required environment variables (do not commit real secrets):
+```env
+DATABASE_URL=postgresql://...
+JWT_SECRET_KEY=your-secret-key
+CORS_ORIGINS=http://localhost:5173
+GEMINI_API_KEY=your-gemini-api-key
+```
+Run the API server:
+```bash
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+
+### 2. Frontend (`frontend/`)
+Create `frontend/.env.local` if needed:
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+Install dependencies and start the dev server:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+## Security & Testing
+
+- **API Key Hygiene:** Gemini requests authenticate via the `x-goog-api-key` HTTP header rather than query parameters, and `.env` / `.env.local` files are excluded from version control.
+- **Test Coverage:** The backend `pytest` suite includes **12+ tests** covering JWT auth isolation, confirmation hash expiration/reuse/cross-user rejection, `> ₹2,000` second-confirmation gates, and deterministic allergen/dietary enforcement.
+
+## GitHub Topics / Tags
+
+`fastapi` `react` `typescript` `gemini-api` `mcp` `food-ordering` `ai-agent` `guardrails` `postgresql` `tailwindcss`
