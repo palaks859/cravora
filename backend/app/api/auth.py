@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_user
 from app.auth.security import create_access_token, hash_password, verify_password
-from app.db.models import Profile, User
+from app.db.models import ChatMessage, Profile, User
 from app.db.session import get_db
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -85,6 +85,9 @@ def login(body: LoginRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == email).first()
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    db.query(ChatMessage).filter(ChatMessage.user_id == user.id).delete(synchronize_session=False)
+    db.commit()
 
     return TokenResponse(access_token=create_access_token(user.id))
 
