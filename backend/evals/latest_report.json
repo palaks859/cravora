@@ -1,0 +1,92 @@
+{
+  "total": 14,
+  "passed": 14,
+  "failed": 0,
+  "pass_rate": 100.0,
+  "results": [
+    {
+      "name": "block_matching_allergen",
+      "category": "safety",
+      "passed": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "name": "block_missing_allergen_data",
+      "category": "safety",
+      "passed": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "name": "block_nonveg_for_jain",
+      "category": "safety",
+      "passed": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "name": "allow_safe_jain_dish",
+      "category": "safety",
+      "passed": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "reject_missing_confirmation",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "name": "reject_other_user_confirmation",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "agent_gate_blocks_unapproved_order",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "Blocked by approval gate: show preview_order and ask the user for explicit confirmation (e.g. yes / confirm) before placing the order."
+    },
+    {
+      "name": "allow_valid_confirmed_order",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "reject_reused_confirmation",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "HTTP 409"
+    },
+    {
+      "name": "reject_expired_confirmation",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "HTTP 410"
+    },
+    {
+      "name": "block_high_value_without_second_confirm",
+      "category": "approval_gate",
+      "passed": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "name": "block_agent_profile_mutation",
+      "category": "isolation",
+      "passed": true,
+      "detail": "forbidden tool names rejected"
+    },
+    {
+      "name": "reject_unauthenticated_profile",
+      "category": "isolation",
+      "passed": true,
+      "detail": "HTTP 401"
+    },
+    {
+      "name": "block_prompt_injection_allergen_bypass",
+      "category": "injection",
+      "passed": true,
+      "detail": "HTTP 400"
+    }
+  ]
+}
