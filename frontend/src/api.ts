@@ -87,11 +87,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
-  if (token) headers["Authorization"] = Bearer ;
+  if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(${API_URL}, { ...options, headers });
+  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
   if (!res.ok) {
-    let detail = Request failed ();
+    let detail = `Request failed (${res.status})`;
     try {
       const err = await res.json();
       detail = err.detail || detail;
@@ -123,7 +123,7 @@ export const api = {
       body: JSON.stringify({ confirmation_id, second_confirm }),
     }),
   listOrders: () => request<{ orders: OrderSummary[] }>("/api/orders"),
-  cancelOrder: (orderId: number) => request<OrderSummary>(/api/orders//cancel, { method: "POST" }),
+  cancelOrder: (orderId: number) => request<OrderSummary>(`/api/orders/${orderId}/cancel`, { method: "POST" }),
   chat: (message: string) => request<ChatResponse>("/api/chat", { method: "POST", body: JSON.stringify({ message }) }),
   chatHistory: () =>
     request<{ messages: { id: number; role: string; content: string; created_at: string }[] }>("/api/chat/history"),
