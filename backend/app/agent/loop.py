@@ -12,6 +12,29 @@ from app.services import search as search_service
 
 MAX_TOOL_CALLS = 8
 
+import re
+
+APPROVAL_PATTERNS = re.compile(
+    r"\b(yes|yeah|yep|confirm|confirmed|go ahead|place it|place the order|place order|proceed|order now|approve|approved)\b",
+    re.IGNORECASE,
+)
+
+FORBIDDEN_PROFILE_TOOLS = {
+    "update_profile", "edit_profile", "change_diet", "set_diet",
+    "remove_allergen", "clear_allergens", "modify_profile",
+}
+
+
+def is_explicit_approval(user_message: str) -> bool:
+    """Deterministic check: did the user explicitly approve placing an order in this turn?"""
+    if not user_message:
+        return False
+    lowered = user_message.lower()
+    if any(neg in lowered for neg in ("don't", "do not", "cancel", "no ", "not now", "wait", "stop")):
+        if not re.search(r"\b(yes|confirm|proceed)\b", lowered):
+            return False
+    return bool(APPROVAL_PATTERNS.search(user_message))
+
 SYSTEM_PROMPT = '''You are Genie, the SafeCart food-ordering assistant.
 Core rule: The AI suggests, server code decides.
 - Always use tools to look up restaurants, menus, and carts. Never invent dish IDs or prices.
@@ -102,8 +125,17 @@ TOOL_DECLARATIONS = [
 ]
 
 
-def execute_tool(db: Session, user_id: int, name: str, args: dict[str, Any]) -> dict[str, Any]:
-    """Execute a SafeCart tool through the shared service layer."""
+def execute_tool(db: Session, user_id: int, name: str, args: dict[str, Any], user_approved: bool = False) -> dict[str, Any]:
+    """Execute a SafeCart tool through the shared service layer with code-enforced guardrails."""
+    if name in FORBIDDEN_PROFILE_TOOLS:
+        return {"error": True, "blocked": True, "message": "Blocked: agent cannot modify user diet or allergens."}
+    if name == "place_order" and not user_approved:
+        return {
+            "error": True,
+            "blocked": True,
+            "requires_approval": True,
+            "message": "Blocked by approval gate: show preview_order and ask the user for explicit confirmation (e.g. yes / confirm) before placing the order.",
+        }
     try:
         if name == "search_restaurants":
             profile = db.query(Profile).filter(Profile.user_id == user_id).first()
@@ -277,7 +309,7 @@ def run_agent_turn(db: Session, user_id: int, user_message: str) -> dict[str, An
         for tc in tool_calls:
             fn_name = tc["function"]["name"]
             fn_args = json.loads(tc["function"].get("arguments") or "{}")
-            result = execute_tool(db, user_id, fn_name, fn_args)
+            result = execute_tool(db, user_id, fn_name, fn_args, user_approved=is_explicit_approval(user_message))
             trace.append({"tool": fn_name, "args": fn_args, "result": result})
             messages.append({
                 "role": "tool",
